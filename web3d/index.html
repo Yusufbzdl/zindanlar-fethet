@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Shattered Fate • 3D İzometrik Aksiyon RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="hud.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="damage-layer"></div>
+
+  <div id="summon-banner" class="ornate-box">
+    <div id="summon-title" class="cinzel" style="font-size: 16px;">MYTHIC EJDERHA ŞÖVALYESİ ÇAĞRILDI!</div>
+    <div id="summon-sub" style="font-size: 11px; color: #e2e8f0; margin-top: 2px;">Çift Sınıf Sinerjisi & Altın Işık Sütunu Aktif</div>
+  </div>
+
+  <div id="left-touch-zone">
+    <div id="touch-joystick">
+      <div id="touch-knob"></div>
+    </div>
+  </div>
+
+  <div id="hud-layer">
+    <!-- TOP ROW -->
+    <div class="hud-row">
+      <div class="top-left-panel pointer-auto">
+        <div class="ornate-box portrait-card">
+          <div class="portrait-ring" id="hero-lvl">L9</div>
+          <div class="mini-bars">
+            <div class="cinzel" id="hero-class-label" style="font-size: 11px;">KAOS ŞÖVALYESİ</div>
+            <div class="bar-track"><div class="bar-fill-hp" id="top-hp-bar"></div></div>
+            <div class="bar-track"><div class="bar-fill-mp" id="top-mp-bar"></div></div>
+          </div>
+        </div>
+        <div class="ornate-box" style="max-width: 225px; padding: 6px 10px;">
+          <div class="cinzel" style="font-size: 10px;">GÖREV TAKİBİ</div>
+          <div id="quest-text" style="font-size: 10.5px; color: #cbd5e1; margin-top: 2px;">
+            Kader Sunağı'nda Elmasla Sınıf Çek veya Zindan Portalına Gir!
+          </div>
+        </div>
+      </div>
+
+      <div id="boss-hud" class="ornate-box boss-bar-wrap">
+        <div class="cinzel" style="font-size: 13px;">KADİM RÜN GOLEMİ (KHAZ-MODAN)</div>
+        <div class="boss-bar-track"><div class="boss-bar-fill" id="boss-hp-fill"></div></div>
+      </div>
+
+      <div class="top-right-wrap pointer-auto">
+        <div class="currency-col">
+          <div class="currency-pill" id="gold-pill">🪙 2,506 Altın</div>
+          <div class="currency-pill" id="diamond-pill" style="color: #38bdf8;">💎 1,200 Elmas</div>
+        </div>
+        <div class="minimap-orb">
+          <canvas id="minimap-canvas" width="86" height="86"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW -->
+    <div class="hud-row hud-bottom">
+      <!-- Left Animated SVG Health Orb -->
+      <div class="orb-container pointer-auto" title="Can Küresi">
+        <svg class="orb-svg-frame" viewBox="0 0 120 120">
+          <defs>
+            <clipPath id="hp-clip"><circle cx="60" cy="60" r="46" /></clipPath>
+            <linearGradient id="gold-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fde68a" />
+              <stop offset="50%" stop-color="#d4af37" />
+              <stop offset="100%" stop-color="#785814" />
+            </linearGradient>
+            <radialGradient id="hp-liquid" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#ff6b6b" />
+              <stop offset="65%" stop-color="#b91c1c" />
+              <stop offset="100%" stop-color="#450a0a" />
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="47" fill="#14080a" />
+          <g clip-path="url(#hp-clip)">
+            <path id="hp-wave-back" fill="#7f1d1d" opacity="0.65" d="M0,34 Q30,26 60,34 T120,34 L120,120 L0,120 Z" />
+            <path id="hp-wave-path" fill="url(#hp-liquid)" d="M0,30 Q30,22 60,30 T120,30 L120,120 L0,120 Z" />
+          </g>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="url(#gold-grad)" stroke-width="5" />
+          <path d="M60,4 L66,14 L60,20 L54,14 Z M60,116 L66,106 L60,100 L54,106 Z M4,60 L14,54 L20,60 L14,66 Z M116,60 L106,54 L100,60 L106,66 Z" fill="url(#gold-grad)" />
+        </svg>
+        <div class="orb-label" id="hp-orb-text">100%</div>
+      </div>
+
+      <!-- Center Ornate Skill & Action Dock with Glowing Runic SVG Icons -->
+      <div class="center-skill-dock pointer-auto">
+        <div class="skill-bar-ornate">
+          <button class="skill-btn" id="btn-atk" title="Saldır (Boşluk / J)">
+            <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
+              <path d="M19 3L9 13L11 15L21 5L19 3Z" fill="#fde68a" stroke="#f97316" stroke-width="1.2"/>
+              <path d="M7 13L11 17L9 19L5 15L7 13Z" fill="#d4af37"/>
+              <path d="M4 20L7 17" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span style="font-size:9px;">SALDIR</span>
+          </button>
+          <button class="skill-btn" id="btn-s1" title="Yetenek 1 (Q)">
+            <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
+              <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
+            </svg>
+            <span style="font-size:9px;">Q</span>
+          </button>
+          <button class="skill-btn" id="btn-s2" title="Yetenek 2 (E)">
+            <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2C12 2 18 8 18 14C18 17.5 15.3 20.5 12 20.5C8.7 20.5 6 17.5 6 14C6 10 9 7 9 7C9 7 9 10 11 10C11 6 12 2 12 2Z" fill="#f97316" stroke="#fde68a" stroke-width="1"/>
+            </svg>
+            <span style="font-size:9px;">E</span>
+          </button>
+          <button class="skill-btn" id="btn-s3" title="Ulti (R)">
+            <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="6" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>
+              <path d="M12 2V6M12 18V22M2 12H6M18 12H22" stroke="#e879f9" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span style="font-size:9px;">R</span>
+          </button>
+          <button class="skill-btn summon-btn" id="btn-summon">SUNAK (100 💎)</button>
+          <button class="skill-btn portal-btn" id="btn-forge" style="border-color:#f97316; background:radial-gradient(circle,#7c2d12,#270d04);">ÖRS</button>
+          <button class="skill-btn portal-btn" id="btn-market" style="border-color:#d4af37; background:radial-gradient(circle,#4c1d95,#180830);">PAZAR</button>
+          <button class="skill-btn portal-btn" id="btn-scene">ZİNDAN PORTALI</button>
+        </div>
+        <div class="xp-track"><div class="xp-fill" id="xp-fill"></div></div>
+      </div>
+
+      <!-- Right Animated SVG Mana Orb -->
+      <div class="orb-container pointer-auto" title="Mana Küresi">
+        <svg class="orb-svg-frame" viewBox="0 0 120 120">
+          <defs>
+            <clipPath id="mp-clip"><circle cx="60" cy="60" r="46" /></clipPath>
+            <radialGradient id="mp-liquid" cx="50%" cy="35%" r="65%">
+              <stop offset="0%" stop-color="#60a5fa" />
+              <stop offset="65%" stop-color="#1d4ed8" />
+              <stop offset="100%" stop-color="#091534" />
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="47" fill="#060c18" />
+          <g clip-path="url(#mp-clip)">
+            <path id="mp-wave-back" fill="#1e3a8a" opacity="0.65" d="M0,38 Q30,30 60,38 T120,38 L120,120 L0,120 Z" />
+            <path id="mp-wave-path" fill="url(#mp-liquid)" d="M0,34 Q30,26 60,34 T120,34 L120,120 L0,120 Z" />
+          </g>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="url(#gold-grad)" stroke-width="5" />
+          <path d="M60,4 L66,14 L60,20 L54,14 Z M60,116 L66,106 L60,100 L54,106 Z M4,60 L14,54 L20,60 L14,66 Z M116,60 L106,54 L100,60 L106,66 Z" fill="url(#gold-grad)" />
+        </svg>
+        <div class="orb-label" id="mp-orb-text">100%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Füzyon Örsü Modal -->
+  <div id="forge-modal" class="modal-backdrop">
+    <div class="ornate-box modal-card">
+      <div class="modal-header">
+        <span class="cinzel" style="font-size: 16px;">FÜZYON ÖRSÜ • SİLAH & RÜN ATÖLYESİ</span>
+        <button class="close-btn" id="close-forge">KAPAT</button>
+      </div>
+      <div class="fusion-row">
+        <div class="fusion-slot">
+          <div style="font-size:11px; color:#38bdf8; font-weight:700;">Temel Balta</div>
+          <div style="font-size:13px; margin-top:4px;">Berserker</div>
+        </div>
+        <div style="color:#c084fc; font-weight:900;">⚡ +</div>
+        <div class="fusion-slot center">
+          <div class="cinzel" style="font-size:12px;">Kıyamet Rün Baltası</div>
+          <div id="forge-plus-label" style="font-size:12px; color:#fde68a; margin-top:4px;">Seviye +1 / 15</div>
+        </div>
+        <div style="color:#fde68a; font-weight:900;">+ 🔥</div>
+        <div class="fusion-slot">
+          <div style="font-size:11px; color:#fbbf24; font-weight:700;">Alt Sınıf Ruhu</div>
+          <div style="font-size:13px; margin-top:4px;">Büyücü Rünü</div>
+        </div>
+      </div>
+      <div class="rune-sockets">
+        <button class="gem-btn active" id="gem-ruby" style="color:#f87171;">♦ Yakut (Lav)</button>
+        <button class="gem-btn" id="gem-sapphire" style="color:#38bdf8;">♦ Safir (Yıldırım)</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+        <div id="forge-atk-label" style="color:#4ade80; font-size:12px; font-weight:700;">ATK: 145 (+25 ↑) • CRIT: 28%</div>
+        <button class="skill-btn summon-btn" id="btn-upgrade-weapon" style="height:38px;">YÜKSELT (250 Altın)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gölge Pazarı Modal -->
+  <div id="market-modal" class="modal-backdrop">
+    <div class="ornate-box modal-card">
+      <div class="modal-header">
+        <span class="cinzel" style="font-size: 16px;">GÖLGE PAZARI • SINIF RUHU TİCARETİ (%10 Komisyon)</span>
+        <button class="close-btn" id="close-market">KAPAT</button>
+      </div>
+      <div class="market-row">
+        <div><strong>Hiçlik Azraili Ruhu (Mythic)</strong> <span style="color:#94a3b8; font-size:11px;">• Mühürsüz</span></div>
+        <button class="skill-btn portal-btn" id="buy-reaper" style="height:32px; font-size:11px;">300 💎 Al</button>
+      </div>
+      <div class="market-row">
+        <div><strong>Zaman Bükücü Ruhu (Mythic)</strong> <span style="color:#94a3b8; font-size:11px;">• Alım İlanı</span></div>
+        <button class="skill-btn summon-btn" id="sell-soul" style="height:32px; font-size:11px;">+270 💎 Sat (%10 Vergi)</button>
+      </div>
+      <div id="market-status" style="font-size:11.5px; color:#4ade80; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

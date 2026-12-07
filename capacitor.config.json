@@ -1,0 +1,9 @@
+{
+  "appId": "com.shatteredfate.rpg",
+  "appName": "Shattered Fate",
+  "webDir": "web3d",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

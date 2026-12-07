@@ -1,0 +1,475 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #050308;
+  font-family: 'Inter', system-ui, sans-serif;
+  color: #f8fafc;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#damage-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 15;
+}
+
+.dmg-float {
+  position: absolute;
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 900;
+  font-size: 26px;
+  color: #fde68a;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 14px rgba(245, 158, 11, 0.85);
+  transform: translate(-50%, -50%);
+  animation: floatUp 0.95s ease-out forwards;
+  white-space: nowrap;
+}
+
+.dmg-float.crit {
+  font-size: 36px;
+  color: #fbbf24;
+  text-shadow: 0 3px 12px #000, 0 0 22px #ff4d4d;
+}
+
+@keyframes floatUp {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -75%) scale(1.18); }
+  100% { opacity: 0; transform: translate(-50%, -140%) scale(0.95); }
+}
+
+/* HUD Layer with Mobile Notch Safe-Area Insets */
+#hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.hud-bottom {
+  align-items: flex-end;
+}
+
+.pointer-auto {
+  pointer-events: auto;
+}
+
+.ornate-box {
+  background: linear-gradient(145deg, rgba(20, 14, 30, 0.92), rgba(9, 7, 14, 0.95));
+  border: 2px solid #c99e32;
+  border-radius: 10px;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.25), inset 0 0 12px rgba(212, 175, 55, 0.14);
+  padding: 8px 14px;
+  position: relative;
+}
+
+.cinzel {
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 1px;
+  color: #fde68a;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.top-left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.portrait-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.portrait-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid #d4af37;
+  background: radial-gradient(circle, #2d1b4e, #0c0814);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cinzel', serif;
+  font-weight: 900;
+  color: #fde68a;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+}
+
+.mini-bars {
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-track {
+  height: 8px;
+  background: #1a1024;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+}
+
+.bar-fill-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f87171); transition: width 0.2s; }
+.bar-fill-mp { height: 100%; width: 90%; background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 0.2s; }
+
+/* Boss Bar */
+.boss-bar-wrap {
+  width: 340px;
+  text-align: center;
+  display: none;
+}
+.boss-bar-wrap.visible { display: block; }
+.boss-bar-track {
+  height: 12px;
+  background: #1a0b12;
+  border: 1.5px solid #d4af37;
+  border-radius: 5px;
+  margin-top: 5px;
+  overflow: hidden;
+}
+.boss-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #991b1b, #ef4444, #f97316);
+  transition: width 0.15s;
+}
+
+/* Top Right Mini-Map + Currency */
+.top-right-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.currency-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+}
+
+.currency-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(11, 8, 18, 0.9);
+  border: 1.5px solid #c99e32;
+  color: #fde68a;
+}
+
+.minimap-orb {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 2.5px solid #d4af37;
+  background: radial-gradient(circle, #1a1228, #07040c);
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.85);
+  position: relative;
+  overflow: hidden;
+}
+
+#minimap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Bottom Ornate Orbs & Skill Bar */
+.orb-container {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orb-svg-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.orb-label {
+  position: relative;
+  z-index: 2;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 6px #000;
+  pointer-events: none;
+}
+
+.center-skill-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 680px;
+}
+
+.skill-bar-ornate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, rgba(22, 15, 34, 0.95), rgba(10, 7, 16, 0.98));
+  border: 2px solid #d4af37;
+  border-radius: 12px;
+  box-shadow: 0 0 24px rgba(0, 0, 0, 0.9), 0 0 16px rgba(168, 85, 247, 0.25);
+}
+
+.skill-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 1.8px solid #c99e32;
+  background: radial-gradient(circle at 30% 30%, #2a1b42, #0d0816);
+  color: #fde68a;
+  font-weight: 800;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.1s, box-shadow 0.15s;
+}
+
+.skill-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.65);
+}
+
+.skill-btn:active {
+  transform: scale(0.95);
+}
+
+.skill-btn.summon-btn {
+  background: radial-gradient(circle, #78350f, #291204);
+  border-color: #fde68a;
+  width: auto;
+  padding: 0 12px;
+  font-family: 'Cinzel', serif;
+}
+
+.skill-btn.portal-btn {
+  background: radial-gradient(circle, #581c87, #1e0836);
+  border-color: #c084fc;
+  width: auto;
+  padding: 0 12px;
+  font-family: 'Cinzel', serif;
+}
+
+.xp-track {
+  width: 360px;
+  height: 6px;
+  background: #0c0814;
+  border: 1px solid #926f22;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.xp-fill {
+  height: 100%;
+  width: 42%;
+  background: linear-gradient(90deg, #b45309, #fde68a);
+}
+
+/* Summon Banner Toast */
+#summon-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: none;
+  text-align: center;
+}
+
+#summon-banner.visible {
+  display: block;
+}
+
+/* Dynamic Left-Half Touch Zone + Virtual Thumbstick */
+#left-touch-zone {
+  position: fixed;
+  left: 0;
+  top: 90px;
+  width: 42%;
+  bottom: 120px;
+  z-index: 18;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+#touch-joystick {
+  position: fixed;
+  left: 20px;
+  bottom: 138px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 175, 55, 0.65);
+  background: rgba(11, 8, 18, 0.45);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#touch-joystick.active {
+  opacity: 1;
+}
+
+/* Ornate Modals for Füzyon Örsü & Gölge Pazarı */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 3, 10, 0.78);
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  width: 560px;
+  max-width: 92vw;
+  padding: 18px 22px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.close-btn {
+  background: #450a0a;
+  color: #fde68a;
+  border: 1.5px solid #d4af37;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.fusion-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px 0;
+}
+
+.fusion-slot {
+  width: 126px;
+  padding: 12px 8px;
+  text-align: center;
+  background: #0d0916;
+  border: 1.8px solid #d4af37;
+  border-radius: 10px;
+}
+
+.fusion-slot.center {
+  width: 150px;
+  border-color: #c084fc;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.45);
+}
+
+.rune-sockets {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.gem-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #d4af37;
+  background: #140e20;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gem-btn.active {
+  box-shadow: 0 0 12px #fde68a;
+  border-color: #fde68a;
+}
+
+.market-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.skill-svg {
+  width: 22px;
+  height: 22px;
+}
+
+#touch-knob {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c084fc, #581c87);
+  border: 1.5px solid #fde68a;
+}

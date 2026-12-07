@@ -1,0 +1,16 @@
+{
+  "name": "shattered-fate-3d",
+  "version": "1.0.0",
+  "description": "Shattered Fate - Mobile-First Three.js 3D Isometric Action RPG",
+  "scripts": {
+    "serve": "python -m http.server 8088 --directory web3d",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  }
+}
