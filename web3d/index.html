@@ -21,6 +21,34 @@
   <canvas id="game-canvas"></canvas>
   <div id="damage-layer"></div>
 
+  <!-- ANA SAYFA / GİRİŞ EKRANI -->
+  <div id="title-screen">
+    <div class="cinzel" style="font-size: 38px; font-weight: 900; letter-spacing: 4px; text-align:center;">SHATTERED FATE</div>
+    <div style="color: #c084fc; font-size: 13px; letter-spacing: 5px; font-weight: 700; margin-top: 4px;">İZOMETRİK 3D AKSİYON RPG</div>
+    <div class="starter-grid" id="starter-grid">
+      <div class="starter-card selected" data-class="Kaos Şövalyesi">
+        <div class="cinzel" style="font-size: 12px; color:#fb7185;">KAOS ŞÖVALYESİ</div>
+        <div style="font-size: 10px; color:#cbd5e1; margin-top:4px;">Büyücü + Berserker<br/>Kıyamet Baltası</div>
+      </div>
+      <div class="starter-card" data-class="Hiçlik Büyücüsü">
+        <div class="cinzel" style="font-size: 12px; color:#c084fc;">HİÇLİK BÜYÜCÜSÜ</div>
+        <div style="font-size: 10px; color:#cbd5e1; margin-top:4px;">Suikastçı + Büyücü<br/>Meteor Sıçraması</div>
+      </div>
+      <div class="starter-card" data-class="Kan Biçici">
+        <div class="cinzel" style="font-size: 12px; color:#f43f5e;">KAN BİÇİCİ</div>
+        <div style="font-size: 10px; color:#cbd5e1; margin-top:4px;">Suikastçı + Berserker<br/>Vampirik Kesik</div>
+      </div>
+      <div class="starter-card" data-class="Rün Nişancısı">
+        <div class="cinzel" style="font-size: 12px; color:#38bdf8;">RÜN NİŞANCISI</div>
+        <div style="font-size: 10px; color:#cbd5e1; margin-top:4px;">Okçu + Büyücü<br/>Elemental Oklar</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+      <button class="skill-btn summon-btn" id="btn-enter-town" style="height:44px; padding:0 24px; font-size:13px;">KADER SIĞINAĞINA GİR</button>
+      <button class="skill-btn portal-btn" id="btn-quick-dungeon" style="height:44px; padding:0 24px; font-size:13px;">HIZLI ZİNDAN (KAT 1)</button>
+    </div>
+  </div>
+
   <div id="summon-banner" class="ornate-box">
     <div id="summon-title" class="cinzel" style="font-size: 16px;">MYTHIC EJDERHA ŞÖVALYESİ ÇAĞRILDI!</div>
     <div id="summon-sub" style="font-size: 11px; color: #e2e8f0; margin-top: 2px;">Çift Sınıf Sinerjisi & Altın Işık Sütunu Aktif</div>
@@ -99,6 +127,10 @@
 
       <!-- Center Ornate Skill & Action Dock with Glowing Runic SVG Icons -->
       <div class="center-skill-dock pointer-auto">
+        <div class="potion-belt">
+          <button class="potion-btn" id="btn-pot-hp">🧪 Can İksiri (<span id="pot-hp-cnt">3</span>)</button>
+          <button class="potion-btn" id="btn-pot-mp">💠 Kalkan İksiri (<span id="pot-mp-cnt">2</span>)</button>
+        </div>
         <div class="skill-bar-ornate">
           <button class="skill-btn" id="btn-atk" title="Saldır (Boşluk / J)">
             <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
@@ -106,31 +138,42 @@
               <path d="M7 13L11 17L9 19L5 15L7 13Z" fill="#d4af37"/>
               <path d="M4 20L7 17" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
             </svg>
-            <span style="font-size:9px;">SALDIR</span>
+            <span class="skill-name">SALDIR</span>
+          </button>
+          <button class="skill-btn" id="btn-dash" title="Gölge Adımı (Shift / K)">
+            <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
+              <path d="M4 12H16M16 12L11 7M16 12L11 17" stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="skill-name">DASH</span>
+            <div class="cd-mask" id="cd-dash"></div>
           </button>
           <button class="skill-btn" id="btn-s1" title="Yetenek 1 (Q)">
             <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
               <path d="M13 2L4 14H11L10 22L20 10H13L13 2Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1"/>
             </svg>
-            <span style="font-size:9px;">Q</span>
+            <span class="skill-name" id="name-s1">Buz Mızrağı</span>
+            <div class="cd-mask" id="cd-s1"></div>
           </button>
           <button class="skill-btn" id="btn-s2" title="Yetenek 2 (E)">
             <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
               <path d="M12 2C12 2 18 8 18 14C18 17.5 15.3 20.5 12 20.5C8.7 20.5 6 17.5 6 14C6 10 9 7 9 7C9 7 9 10 11 10C11 6 12 2 12 2Z" fill="#f97316" stroke="#fde68a" stroke-width="1"/>
             </svg>
-            <span style="font-size:9px;">E</span>
+            <span class="skill-name" id="name-s2">Kasırga</span>
+            <div class="cd-mask" id="cd-s2"></div>
           </button>
           <button class="skill-btn" id="btn-s3" title="Ulti (R)">
             <svg class="skill-svg" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="6" fill="#a855f7" stroke="#f5d0fe" stroke-width="1.4"/>
               <path d="M12 2V6M12 18V22M2 12H6M18 12H22" stroke="#e879f9" stroke-width="2" stroke-linecap="round"/>
             </svg>
-            <span style="font-size:9px;">R</span>
+            <span class="skill-name" id="name-s3">Meteor</span>
+            <div class="cd-mask" id="cd-s3"></div>
           </button>
-          <button class="skill-btn summon-btn" id="btn-summon">SUNAK (100 💎)</button>
+          <button class="skill-btn summon-btn" id="btn-summon">SUNAK</button>
           <button class="skill-btn portal-btn" id="btn-forge" style="border-color:#f97316; background:radial-gradient(circle,#7c2d12,#270d04);">ÖRS</button>
+          <button class="skill-btn portal-btn" id="btn-shop" style="border-color:#10b981; background:radial-gradient(circle,#065f46,#022c22);">MAĞAZA</button>
           <button class="skill-btn portal-btn" id="btn-market" style="border-color:#d4af37; background:radial-gradient(circle,#4c1d95,#180830);">PAZAR</button>
-          <button class="skill-btn portal-btn" id="btn-scene">ZİNDAN PORTALI</button>
+          <button class="skill-btn portal-btn" id="btn-scene">ZİNDAN</button>
         </div>
         <div class="xp-track"><div class="xp-fill" id="xp-fill"></div></div>
       </div>
@@ -209,6 +252,61 @@
         <button class="skill-btn summon-btn" id="sell-soul" style="height:32px; font-size:11px;">+270 💎 Sat (%10 Vergi)</button>
       </div>
       <div id="market-status" style="font-size:11.5px; color:#4ade80; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Mağaza (Shop) Modal -->
+  <div id="shop-modal" class="modal-backdrop">
+    <div class="ornate-box modal-card">
+      <div class="modal-header">
+        <span class="cinzel" style="font-size: 16px;">KADER MAĞAZASI • İKSİR & EKİPMAN</span>
+        <button class="close-btn" id="close-shop">KAPAT</button>
+      </div>
+      <div class="market-row">
+        <div><strong>🧪 Can İksiri Paketi (+3 Adet)</strong> <span style="color:#94a3b8; font-size:11px;">• %45 Can Yeniler</span></div>
+        <button class="skill-btn summon-btn" id="buy-hp-pot" style="height:32px; font-size:11px;">120 Altın</button>
+      </div>
+      <div class="market-row">
+        <div><strong>💠 Kalkan İksiri Paketi (+2 Adet)</strong> <span style="color:#94a3b8; font-size:11px;">• Anlık Hasar Kalkanı</span></div>
+        <button class="skill-btn summon-btn" id="buy-mp-pot" style="height:32px; font-size:11px;">150 Altın</button>
+      </div>
+      <div class="market-row">
+        <div><strong>🛡️ Rünik Zırh Güçlendirme</strong> <span style="color:#94a3b8; font-size:11px;">• +40 Maksimum Can</span></div>
+        <button class="skill-btn portal-btn" id="buy-armor" style="height:32px; font-size:11px;">220 Altın</button>
+      </div>
+      <div class="market-row">
+        <div><strong>💎 Kader Elması Kesesi (+150 Elmas)</strong> <span style="color:#94a3b8; font-size:11px;">• Sunak Çekilişi İçin</span></div>
+        <button class="skill-btn summon-btn" id="buy-diamonds" style="height:32px; font-size:11px;">400 Altın</button>
+      </div>
+      <div id="shop-status" style="font-size:11.5px; color:#4ade80; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Kader Sunağı (Gacha & Pity) Modal -->
+  <div id="altar-modal" class="modal-backdrop">
+    <div class="ornate-box modal-card">
+      <div class="modal-header">
+        <span class="cinzel" style="font-size: 16px;">KADER SUNAĞI • ÇARK & PITY SİSTEMİ</span>
+        <button class="close-btn" id="close-altar">KAPAT</button>
+      </div>
+      <div id="pity-info" style="font-size:12px; color:#38bdf8; margin-bottom:10px; font-weight:700;">Epic Pity: 0/50 • Mythic Pity: 0/120</div>
+      <div class="class-grid" id="altar-class-list"></div>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:14px;">
+        <button class="skill-btn summon-btn" id="btn-pull-1" style="height:38px;">1x Çek (100 💎)</button>
+        <button class="skill-btn summon-btn" id="btn-pull-10" style="height:38px;">10x Çek (900 💎)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zafer / Yenilgi Modal -->
+  <div id="result-modal" class="modal-backdrop">
+    <div class="ornate-box modal-card" style="text-align:center; width:420px;">
+      <div id="result-title" class="cinzel" style="font-size:22px;">KADİM RÜN GOLEMİ YENİLDİ!</div>
+      <div id="result-desc" style="color:#cbd5e1; font-size:12.5px; margin:12px 0;"></div>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button class="skill-btn summon-btn" id="btn-result-next" style="height:38px;">SONRAKİ KAT</button>
+        <button class="skill-btn portal-btn" id="btn-result-town" style="height:38px;">KASABAYA DÖN</button>
+      </div>
     </div>
   </div>
 

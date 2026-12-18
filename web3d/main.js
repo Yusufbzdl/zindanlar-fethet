@@ -11,36 +11,80 @@ const saved = (() => {
 })();
 
 const state = {
+  started: false,
   sceneMode: 'town', // 'town' | 'dungeon'
+  stage: saved.stage ?? 1,
+  level: saved.level ?? 9,
+  xp: saved.xp ?? 42,
+  xpToNext: 100,
   diamonds: saved.diamonds ?? 1200,
   gold: saved.gold ?? 2506,
   weaponPlus: saved.weaponPlus ?? 1,
-  activeClassName: saved.activeClassName ?? 'KAOS ŞÖVALYESİ',
-  hp: 100,
-  maxHp: 100,
+  activeClassName: saved.activeClassName ?? 'Kaos Şövalyesi',
+  unlockedClasses: saved.unlockedClasses ?? ['Kaos Şövalyesi', 'Hiçlik Büyücüsü', 'Kan Biçici', 'Rün Nişancısı'],
+  epicPity: saved.epicPity ?? 0,
+  mythicPity: saved.mythicPity ?? 0,
+  hpPots: saved.hpPots ?? 3,
+  mpPots: saved.mpPots ?? 2,
+  hp: saved.maxHp ?? 100,
+  maxHp: saved.maxHp ?? 100,
   mp: 100,
   maxMp: 100,
+  shield: 0,
   bossHp: 10000,
   bossMaxHp: 10000,
+  bossAttackCd: 2.5,
   shakeTime: 0,
   shakeStrength: 0,
   summonTimer: 0,
+  dashTimer: 0,
+  invulnTimer: 0,
+  cds: { dash: 0, s1: 0, s2: 0, s3: 0 },
+};
+
+const CLASS_KITS = {
+  'Kaos Şövalyesi': { s1: 'Deprem', s2: 'Kasırga', s3: 'Kıyamet', col: 0xff4d4d },
+  'Hiçlik Büyücüsü': { s1: 'Buz Mızrağı', s2: 'Gölge Adımı', s3: 'Meteor', col: 0xc084fc },
+  'Kan Biçici': { s1: 'Zehir Hançer', s2: 'Kan Kükreme', s3: 'Ölüm Dansı', col: 0xf43f5e },
+  'Rün Nişancısı': { s1: 'Delici Ok', s2: 'Tuzak', s3: 'Yıldız Yağmuru', col: 0x38bdf8 },
 };
 
 function saveProgress() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
+      stage: state.stage,
+      level: state.level,
+      xp: state.xp,
       diamonds: state.diamonds,
       gold: state.gold,
       weaponPlus: state.weaponPlus,
+      maxHp: state.maxHp,
       activeClassName: state.activeClassName,
+      unlockedClasses: state.unlockedClasses,
+      epicPity: state.epicPity,
+      mythicPity: state.mythicPity,
+      hpPots: state.hpPots,
+      mpPots: state.mpPots,
     }));
   } catch {}
 }
 
+function applyClassKit(name) {
+  state.activeClassName = name;
+  const kit = CLASS_KITS[name] || CLASS_KITS['Kaos Şövalyesi'];
+  document.getElementById('hero-class-label').textContent = name.toUpperCase();
+  document.getElementById('name-s1').textContent = kit.s1;
+  document.getElementById('name-s2').textContent = kit.s2;
+  document.getElementById('name-s3').textContent = kit.s3;
+  saveProgress();
+}
+
 document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
 document.getElementById('diamond-pill').textContent = `💎 ${state.diamonds.toLocaleString()} Elmas`;
-document.getElementById('hero-class-label').textContent = state.activeClassName;
+document.getElementById('hero-lvl').textContent = `L${state.level}`;
+document.getElementById('pot-hp-cnt').textContent = state.hpPots;
+document.getElementById('pot-mp-cnt').textContent = state.mpPots;
+applyClassKit(state.activeClassName);
 
 const CLASSES = [
   { name: 'MYTHIC EJDERHA ŞÖVALYESİ', sub: 'Ateş Bağışıklığı & +30% Ejder Hasarı', color: 0xf59e0b },
@@ -594,15 +638,188 @@ const trailPoints = new THREE.Points(
 scene.add(trailPoints);
 let trailHead = 0;
 
-// ================= 4. INPUT, COMBAT, SUMMON & SCENE SWITCH =================
+// ================= 4. INPUT, COMBAT, 3D VFX, ENEMIES & PROGRESSION =================
 const keys = {};
 let joyVec = new THREE.Vector2(0, 0);
+const activeVfx = []; // { mesh, life, maxLife, update(dt) }
+const activeProjectiles = []; // { mesh, vel, dmg, fromPlayer, life }
+const dungeonEnemies = []; // { mesh, hp, maxHp, speed, atkCd, dead }
+
+function spawnDungeonEnemies() {
+  for (const e of dungeonEnemies) dungeonGroup.remove(e.mesh);
+  dungeonEnemies.length = 0;
+
+  const spots = [[-2, -4], [-1, 4], [2, -2.5], [2.5, 3]];
+  for (let i = 0; i < spots.length; i++) {
+    const isKnight = i >= 2;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(isKnight ? 0.9 : 0.65, isKnight ? 1.5 : 1.0, isKnight ? 0.7 : 0.65),
+      new THREE.MeshStandardMaterial({
+        color: isKnight ? 0x1e1b2e : 0x3b0764,
+        emissive: isKnight ? 0x991b1b : 0x6b21a8,
+        emissiveIntensity: 0.7,
+      })
+    );
+    body.position.y = isKnight ? 0.75 : 0.5;
+    const eyes = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.12, 0.72),
+      new THREE.MeshBasicMaterial({ color: isKnight ? 0xff4d4d : 0xfbbf24 })
+    );
+    eyes.position.y = isKnight ? 1.25 : 0.85;
+    g.add(body, eyes);
+    g.position.set(spots[i][0], 0, spots[i][1]);
+    dungeonGroup.add(g);
+    dungeonEnemies.push({
+      mesh: g,
+      hp: (isKnight ? 1800 : 950) * state.stage,
+      maxHp: (isKnight ? 1800 : 950) * state.stage,
+      speed: isKnight ? 2.1 : 3.0,
+      atkCd: 1.0 + Math.random(),
+      dead: false,
+    });
+  }
+}
+
+function gainRewards(goldAmt, xpAmt, diamondAmt = 0) {
+  state.gold += goldAmt;
+  state.diamonds += diamondAmt;
+  state.xp += xpAmt;
+  while (state.xp >= state.xpToNext) {
+    state.xp -= state.xpToNext;
+    state.level++;
+    state.maxHp += 15;
+    state.hp = state.maxHp;
+    spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 3.0, 0)), `SEVİYE ${state.level}!`, true);
+  }
+  document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
+  document.getElementById('diamond-pill').textContent = `💎 ${state.diamonds.toLocaleString()} Elmas`;
+  document.getElementById('hero-lvl').textContent = `L${state.level}`;
+  document.getElementById('xp-fill').style.width = `${(state.xp / state.xpToNext) * 100}%`;
+  saveProgress();
+}
+
+function damageHero(amount) {
+  if (state.invulnTimer > 0 || state.hp <= 0) return;
+  let rem = amount;
+  if (state.shield > 0) {
+    const abs = Math.min(state.shield, rem);
+    state.shield -= abs;
+    rem -= abs;
+  }
+  state.hp = Math.max(0, state.hp - rem);
+  state.invulnTimer = 0.45;
+  spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `-${Math.round(rem)}`, false);
+  if (state.hp <= 0) {
+    document.getElementById('result-title').textContent = 'GÖLGE DÜŞTÜ';
+    document.getElementById('result-desc').textContent = `Kat ${state.stage} • Kader Sığınağı'na dönüp iksir veya ekipman güçlendirmesi alabilirsin.`;
+    document.getElementById('btn-result-next').style.display = 'none';
+    document.getElementById('result-modal').classList.add('open');
+  }
+}
+
+function spawnSlashArc(pos, rotY, colorHex) {
+  const arc = new THREE.Mesh(
+    new THREE.RingGeometry(1.1, 1.8, 16, 1, -Math.PI / 3, (Math.PI * 2) / 3),
+    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  arc.rotation.x = -Math.PI / 2;
+  arc.rotation.z = rotY - Math.PI / 2;
+  arc.position.set(pos.x, 0.9, pos.z);
+  scene.add(arc);
+  activeVfx.push({
+    mesh: arc,
+    life: 0.22,
+    maxLife: 0.22,
+    update: (dt, p) => {
+      p.mesh.scale.multiplyScalar(1 + dt * 3);
+      p.mesh.material.opacity = p.life / p.maxLife;
+    },
+  });
+}
+
+function spawnShockwave(pos, colorHex, maxScale = 4.5) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.6, 0.9, 28),
+    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(pos.x, 0.2, pos.z);
+  scene.add(ring);
+  activeVfx.push({
+    mesh: ring,
+    life: 0.4,
+    maxLife: 0.4,
+    update: (dt, p) => {
+      const t = 1 - p.life / p.maxLife;
+      const s = 1 + t * maxScale;
+      p.mesh.scale.set(s, s, s);
+      p.mesh.material.opacity = p.life / p.maxLife;
+    },
+  });
+}
+
+function spawnProjectile(origin, dir, dmg, colorHex, fromPlayer) {
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 10, 10),
+    new THREE.MeshBasicMaterial({ color: colorHex })
+  );
+  orb.position.copy(origin);
+  scene.add(orb);
+  activeProjectiles.push({
+    mesh: orb,
+    vel: dir.clone().multiplyScalar(fromPlayer ? 14 : 7.5),
+    dmg,
+    fromPlayer,
+    life: 2.2,
+  });
+}
+
+function dealAreaDamage(center, radius, baseDmg) {
+  if (state.sceneMode !== 'dungeon') return;
+  const weaponMult = 1 + (state.weaponPlus - 1) * 0.18 + (state.level - 9) * 0.08;
+  const dmg = Math.round(baseDmg * weaponMult);
+
+  for (const e of dungeonEnemies) {
+    if (!e.dead && e.mesh.position.distanceTo(center) <= radius) {
+      e.hp -= dmg;
+      spawnFloatingDamage(e.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), `${dmg}`, false);
+      if (e.hp <= 0) {
+        e.dead = true;
+        dungeonGroup.remove(e.mesh);
+        gainRewards(45, 25);
+      }
+    }
+  }
+
+  if (bossGroup.position.distanceTo(center) <= radius + 1.4 && state.bossHp > 0) {
+    const isCrit = Math.random() < 0.45;
+    const finalDmg = isCrit ? Math.round(dmg * 1.65) : dmg;
+    state.bossHp = Math.max(0, state.bossHp - finalDmg);
+    spawnFloatingDamage(
+      bossGroup.position.clone().add(new THREE.Vector3(0, 3.0, 0)),
+      isCrit ? `CRIT ${finalDmg.toLocaleString()}` : `${finalDmg.toLocaleString()}`,
+      isCrit
+    );
+    document.getElementById('boss-hp-fill').style.width = `${(state.bossHp / state.bossMaxHp) * 100}%`;
+    if (state.bossHp <= 0) {
+      gainRewards(180, 90, 100);
+      document.getElementById('result-title').textContent = `KAT ${state.stage} TEMİZLENDİ!`;
+      document.getElementById('result-desc').textContent = 'Kadim Rün Golemi yenildi! +180 Altın, +100 Elmas ve +90 XP kazandın.';
+      document.getElementById('btn-result-next').style.display = 'inline-flex';
+      document.getElementById('result-modal').classList.add('open');
+    }
+  }
+}
+
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (!state.started) return;
   if (e.code === 'Space' || e.code === 'KeyJ') triggerAttack();
-  if (e.code === 'KeyQ') triggerSkill('Buz Mızrağı', 1850);
-  if (e.code === 'KeyE') triggerSkill('Alevli Kasırga', 2640);
-  if (e.code === 'KeyR') triggerSkill('Meteor Çağrısı', 4820);
+  if (e.code === 'ShiftLeft' || e.code === 'KeyK') triggerDash();
+  if (e.code === 'KeyQ') triggerSkill('s1', 1850, 4);
+  if (e.code === 'KeyE') triggerSkill('s2', 2640, 7);
+  if (e.code === 'KeyR') triggerSkill('s3', 4820, 12);
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -681,43 +898,83 @@ function spawnFloatingDamage(worldPos, text, isCrit = false) {
 function triggerAttack() {
   state.shakeTime = 0.16;
   state.shakeStrength = 0.35;
-  const targetPos = state.sceneMode === 'dungeon'
-    ? bossGroup.position.clone().add(new THREE.Vector3(0, 2.8, 0))
-    : heroGroup.position.clone().add(new THREE.Vector3(0, 2.4, 0));
-  const isCrit = Math.random() < 0.45;
-  const dmg = isCrit ? 3105 + Math.floor(Math.random() * 1800) : 950 + Math.floor(Math.random() * 450);
-  spawnFloatingDamage(targetPos, isCrit ? `CRIT ${dmg.toLocaleString()}` : `${dmg}`, isCrit);
-
+  const kit = CLASS_KITS[state.activeClassName] || CLASS_KITS['Kaos Şövalyesi'];
+  spawnSlashArc(heroGroup.position, heroGroup.rotation.y, kit.col);
   if (state.sceneMode === 'dungeon') {
-    state.bossHp = Math.max(0, state.bossHp - dmg);
-    if (state.bossHp <= 0) state.bossHp = state.bossMaxHp;
-    document.getElementById('boss-hp-fill').style.width = `${(state.bossHp / state.bossMaxHp) * 100}%`;
+    const forward = new THREE.Vector3(Math.sin(heroGroup.rotation.y), 0, Math.cos(heroGroup.rotation.y));
+    dealAreaDamage(heroGroup.position.clone().addScaledVector(forward, 1.4), 3.2, 1150);
+  } else {
+    spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 2.4, 0)), 'CRIT 3,105', true);
   }
 }
 
-function triggerSkill(name, baseDmg) {
-  state.mp = Math.max(10, state.mp - 12);
+function triggerDash() {
+  if (state.cds.dash > 0) return;
+  state.cds.dash = 2.0;
+  state.dashTimer = 0.22;
+  state.invulnTimer = 0.45;
+  spawnShockwave(heroGroup.position, 0x67e8f9, 2.2);
+}
+
+function triggerSkill(slot, baseDmg, cdDuration) {
+  if (state.cds[slot] > 0 || state.mp < 12) return;
+  state.cds[slot] = cdDuration;
+  state.mp = Math.max(0, state.mp - 12);
   state.shakeTime = 0.24;
   state.shakeStrength = 0.55;
-  const targetPos = state.sceneMode === 'dungeon'
-    ? bossGroup.position.clone().add(new THREE.Vector3(0, 3.2, 0))
-    : heroGroup.position.clone().add(new THREE.Vector3(0, 2.6, 0));
-  spawnFloatingDamage(targetPos, `CRIT ${baseDmg.toLocaleString()}`, true);
-  if (state.sceneMode === 'dungeon') {
-    state.bossHp = Math.max(0, state.bossHp - baseDmg);
-    if (state.bossHp <= 0) state.bossHp = state.bossMaxHp;
-    document.getElementById('boss-hp-fill').style.width = `${(state.bossHp / state.bossMaxHp) * 100}%`;
+
+  const forward = new THREE.Vector3(Math.sin(heroGroup.rotation.y), 0, Math.cos(heroGroup.rotation.y));
+  if (slot === 's1') {
+    const dir = state.sceneMode === 'dungeon'
+      ? bossGroup.position.clone().sub(heroGroup.position).setY(0).normalize()
+      : forward;
+    spawnProjectile(heroGroup.position.clone().add(new THREE.Vector3(0, 1.2, 0)), dir, baseDmg, 0x38bdf8, true);
+  } else if (slot === 's2') {
+    spawnShockwave(heroGroup.position, 0xf97316, 4.5);
+    dealAreaDamage(heroGroup.position, 4.5, baseDmg);
+  } else if (slot === 's3') {
+    const target = state.sceneMode === 'dungeon' ? bossGroup.position : heroGroup.position.clone().addScaledVector(forward, 3);
+    spawnShockwave(target, 0xa855f7, 6.0);
+    dealAreaDamage(target, 5.2, baseDmg);
+  }
+  if (state.sceneMode !== 'dungeon') {
+    spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 2.6, 0)), `CRIT ${baseDmg.toLocaleString()}`, true);
   }
 }
 
-// Summon Golden Pillar + Hologram
-function triggerSummon() {
+// Summon Golden Pillar + Hologram + Pity
+function triggerSummon(tenPull = false) {
+  const cost = tenPull ? 900 : 100;
+  if (state.diamonds < cost) {
+    document.getElementById('summon-title').textContent = 'YETERSİZ KADER ELMASI!';
+    document.getElementById('summon-sub').textContent = `Gerekli: ${cost} Elmas (Mağazadan altınla elmas alabilirsin)`;
+    document.getElementById('summon-banner').classList.add('visible');
+    state.summonTimer = 2.2;
+    return;
+  }
   if (state.sceneMode !== 'town') toggleScene();
-  if (state.diamonds < 100) state.diamonds = 1200;
-  state.diamonds -= 100;
-  document.getElementById('diamond-pill').textContent = `💎 ${state.diamonds.toLocaleString()} Elmas`;
+  state.diamonds -= cost;
 
-  const picked = CLASSES[Math.floor(Math.random() * CLASSES.length)];
+  const pulls = tenPull ? 10 : 1;
+  let picked = CLASSES[0];
+  for (let i = 0; i < pulls; i++) {
+    state.epicPity++;
+    state.mythicPity++;
+    if (state.mythicPity >= 120) {
+      picked = CLASSES[0];
+      state.mythicPity = 0;
+      state.epicPity = 0;
+    } else if (state.epicPity >= 50) {
+      picked = CLASSES[3];
+      state.epicPity = 0;
+    } else {
+      picked = CLASSES[Math.floor(Math.random() * CLASSES.length)];
+    }
+  }
+
+  document.getElementById('diamond-pill').textContent = `💎 ${state.diamonds.toLocaleString()} Elmas`;
+  document.getElementById('pity-info').textContent = `Epic Pity: ${state.epicPity}/50 • Mythic Pity: ${state.mythicPity}/120`;
+
   hologramMesh.material.color.setHex(picked.color);
   summonBeam.visible = true;
   hologramMesh.visible = true;
@@ -726,9 +983,7 @@ function triggerSummon() {
   document.getElementById('summon-title').textContent = `${picked.name} ÇAĞRILDI!`;
   document.getElementById('summon-sub').textContent = picked.sub;
   document.getElementById('summon-banner').classList.add('visible');
-  state.activeClassName = picked.name.replace('MYTHIC ', '').replace('DESTANSI ', '');
-  document.getElementById('hero-class-label').textContent = state.activeClassName;
-  saveProgress();
+  applyClassKit(picked.name.replace('MYTHIC ', '').replace('DESTANSI ', ''));
   state.shakeTime = 0.28;
   state.shakeStrength = 0.45;
 }
@@ -740,18 +995,144 @@ function toggleScene() {
   dungeonGroup.visible = isDungeon;
   heroGroup.position.set(isDungeon ? -5 : 0, 0, isDungeon ? 0 : 4.5);
   document.getElementById('boss-hud').classList.toggle('visible', isDungeon);
-  document.getElementById('btn-scene').textContent = isDungeon ? '🏰 KASABAYA DÖN' : '🌀 ZİNDAN PORTALI';
+  document.getElementById('btn-scene').textContent = isDungeon ? 'KASABA' : 'ZİNDAN';
   document.getElementById('quest-text').textContent = isDungeon
-    ? 'Kadim Rün Golemi\'ni yen! (Boşluk/Q/E/R ile saldır)'
-    : 'Kader Sunağı\'nda Elmasla Sınıf Çek veya Zindan Portalına Gir!';
+    ? `Kat ${state.stage} • Kadim Rün Golemi'ni yen!`
+    : 'Kader Sunağı\'nda Elmasla Sınıf Çek veya Zindana Gir!';
+
+  if (isDungeon) {
+    state.bossMaxHp = 10000 * state.stage;
+    state.bossHp = state.bossMaxHp;
+    state.hp = state.maxHp;
+    document.getElementById('boss-hp-fill').style.width = '100%';
+    spawnDungeonEnemies();
+  }
 }
 
+// Title Screen & Modals Wiring
+document.querySelectorAll('#starter-grid .starter-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('#starter-grid .starter-card').forEach((c) => c.classList.remove('selected'));
+    card.classList.add('selected');
+    applyClassKit(card.dataset.class);
+  });
+});
+
+document.getElementById('btn-enter-town').addEventListener('click', () => {
+  state.started = true;
+  document.getElementById('title-screen').classList.add('hidden');
+});
+document.getElementById('btn-quick-dungeon').addEventListener('click', () => {
+  state.started = true;
+  document.getElementById('title-screen').classList.add('hidden');
+  if (state.sceneMode !== 'dungeon') toggleScene();
+});
+
 document.getElementById('btn-atk').addEventListener('click', triggerAttack);
-document.getElementById('btn-s1').addEventListener('click', () => triggerSkill('Buz Mızrağı', 1850));
-document.getElementById('btn-s2').addEventListener('click', () => triggerSkill('Alevli Kasırga', 2640));
-document.getElementById('btn-s3').addEventListener('click', () => triggerSkill('Meteor Çağrısı', 4820));
-document.getElementById('btn-summon').addEventListener('click', triggerSummon);
+document.getElementById('btn-dash').addEventListener('click', triggerDash);
+document.getElementById('btn-s1').addEventListener('click', () => triggerSkill('s1', 1850, 4));
+document.getElementById('btn-s2').addEventListener('click', () => triggerSkill('s2', 2640, 7));
+document.getElementById('btn-s3').addEventListener('click', () => triggerSkill('s3', 4820, 12));
 document.getElementById('btn-scene').addEventListener('click', toggleScene);
+
+// Potions
+document.getElementById('btn-pot-hp').addEventListener('click', () => {
+  if (state.hpPots > 0 && state.hp < state.maxHp) {
+    state.hpPots--;
+    state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.45);
+    document.getElementById('pot-hp-cnt').textContent = state.hpPots;
+    spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 2.5, 0)), '+CAN', true);
+    saveProgress();
+  }
+});
+document.getElementById('btn-pot-mp').addEventListener('click', () => {
+  if (state.mpPots > 0) {
+    state.mpPots--;
+    state.shield += 60;
+    document.getElementById('pot-mp-cnt').textContent = state.mpPots;
+    spawnFloatingDamage(heroGroup.position.clone().add(new THREE.Vector3(0, 2.5, 0)), '+60 KALKAN', true);
+    saveProgress();
+  }
+});
+
+// Altar & Shop & Result Modals
+const altarModal = document.getElementById('altar-modal');
+const shopModal = document.getElementById('shop-modal');
+const resultModal = document.getElementById('result-modal');
+
+function renderAltarClasses() {
+  const list = document.getElementById('altar-class-list');
+  list.innerHTML = Object.keys(CLASS_KITS).map((name) => {
+    const active = state.activeClassName === name;
+    return `<div class="class-item"><span>${name}</span><button class="skill-btn ${active ? 'summon-btn' : 'portal-btn'}" style="height:28px;font-size:10px;" data-pick="${name}">${active ? 'AKTİF' : 'SEÇ'}</button></div>`;
+  }).join('');
+  list.querySelectorAll('[data-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyClassKit(btn.dataset.pick);
+      renderAltarClasses();
+    });
+  });
+}
+
+document.getElementById('btn-summon').addEventListener('click', () => { renderAltarClasses(); altarModal.classList.add('open'); });
+document.getElementById('close-altar').addEventListener('click', () => altarModal.classList.remove('open'));
+document.getElementById('btn-pull-1').addEventListener('click', () => { altarModal.classList.remove('open'); triggerSummon(false); });
+document.getElementById('btn-pull-10').addEventListener('click', () => { altarModal.classList.remove('open'); triggerSummon(true); });
+
+document.getElementById('btn-shop').addEventListener('click', () => shopModal.classList.add('open'));
+document.getElementById('close-shop').addEventListener('click', () => shopModal.classList.remove('open'));
+document.getElementById('buy-hp-pot').addEventListener('click', () => {
+  if (state.gold >= 120) {
+    state.gold -= 120; state.hpPots += 3;
+    document.getElementById('pot-hp-cnt').textContent = state.hpPots;
+    document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
+    document.getElementById('shop-status').textContent = '+3 Can İksiri eklendi!';
+    saveProgress();
+  }
+});
+document.getElementById('buy-mp-pot').addEventListener('click', () => {
+  if (state.gold >= 150) {
+    state.gold -= 150; state.mpPots += 2;
+    document.getElementById('pot-mp-cnt').textContent = state.mpPots;
+    document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
+    document.getElementById('shop-status').textContent = '+2 Kalkan İksiri eklendi!';
+    saveProgress();
+  }
+});
+document.getElementById('buy-armor').addEventListener('click', () => {
+  if (state.gold >= 220) {
+    state.gold -= 220; state.maxHp += 40; state.hp = state.maxHp;
+    document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
+    document.getElementById('shop-status').textContent = `Maksimum Can +40 arttı (${state.maxHp})!`;
+    saveProgress();
+  }
+});
+document.getElementById('buy-diamonds').addEventListener('click', () => {
+  if (state.gold >= 400) {
+    state.gold -= 400; state.diamonds += 150;
+    document.getElementById('gold-pill').textContent = `🪙 ${state.gold.toLocaleString()} Altın`;
+    document.getElementById('diamond-pill').textContent = `💎 ${state.diamonds.toLocaleString()} Elmas`;
+    document.getElementById('shop-status').textContent = '+150 Kader Elması alındı!';
+    saveProgress();
+  }
+});
+
+document.getElementById('btn-result-next').addEventListener('click', () => {
+  resultModal.classList.remove('open');
+  state.stage++;
+  state.bossMaxHp = 10000 * state.stage;
+  state.bossHp = state.bossMaxHp;
+  state.hp = state.maxHp;
+  document.getElementById('boss-hp-fill').style.width = '100%';
+  document.getElementById('quest-text').textContent = `Kat ${state.stage} • Kadim Rün Golemi'ni yen!`;
+  spawnDungeonEnemies();
+  saveProgress();
+});
+document.getElementById('btn-result-town').addEventListener('click', () => {
+  resultModal.classList.remove('open');
+  state.hp = state.maxHp;
+  if (state.sceneMode === 'dungeon') toggleScene();
+});
 
 // Forge & Shadow Market Modals + 3D Raycaster Click
 const forgeModal = document.getElementById('forge-modal');
@@ -824,18 +1205,32 @@ canvas.addEventListener('pointerdown', (e) => {
 // Minimap + Animated SVG Liquid Waves
 const mmCtx = document.getElementById('minimap-canvas').getContext('2d');
 function updateHUDVisuals(t) {
-  // Wave liquid paths
-  const hpY = 25 + (100 - state.hp) * 0.6;
-  const mpY = 25 + (100 - state.mp) * 0.6;
+  // Wave liquid paths & Cooldown Overlays
+  const hpPct = (state.hp / state.maxHp) * 100;
+  const mpPct = (state.mp / state.maxMp) * 100;
+  const hpY = 25 + (100 - hpPct) * 0.6;
+  const mpY = 25 + (100 - mpPct) * 0.6;
   const w1 = Math.sin(t * 4) * 7;
   const w2 = Math.cos(t * 3.5) * 7;
   document.getElementById('hp-wave-path').setAttribute('d', `M0,${hpY} Q30,${hpY + w1} 60,${hpY} T120,${hpY} L120,120 L0,120 Z`);
   document.getElementById('hp-wave-back').setAttribute('d', `M0,${hpY + 3} Q30,${hpY - w2} 60,${hpY + 3} T120,${hpY + 3} L120,120 L0,120 Z`);
   document.getElementById('mp-wave-path').setAttribute('d', `M0,${mpY} Q30,${mpY + w2} 60,${mpY} T120,${mpY} L120,120 L0,120 Z`);
   document.getElementById('mp-wave-back').setAttribute('d', `M0,${mpY + 3} Q30,${mpY - w1} 60,${mpY + 3} T120,${mpY + 3} L120,120 L0,120 Z`);
-  document.getElementById('hp-orb-text').textContent = `${Math.round(state.hp)}%`;
-  document.getElementById('mp-orb-text').textContent = `${Math.round(state.mp)}%`;
-  state.mp = Math.min(100, state.mp + 0.08);
+  document.getElementById('hp-orb-text').textContent = `${Math.round(hpPct)}%`;
+  document.getElementById('mp-orb-text').textContent = `${Math.round(mpPct)}%`;
+  document.getElementById('top-hp-bar').style.width = `${hpPct}%`;
+  document.getElementById('top-mp-bar').style.width = `${mpPct}%`;
+  state.mp = Math.min(state.maxMp, state.mp + 0.1);
+
+  for (const k of ['dash', 's1', 's2', 's3']) {
+    const el = document.getElementById(`cd-${k}`);
+    if (state.cds[k] > 0) {
+      el.textContent = state.cds[k].toFixed(1);
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  }
 
   // Minimap
   mmCtx.clearRect(0, 0, 86, 86);
@@ -894,32 +1289,102 @@ function animate() {
     }
   }
 
-  // Hero Movement (Isometric WASD + Touch Joystick)
-  let ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + joyVec.x;
-  let iy = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + joyVec.y;
-  if (Math.abs(ix) > 0.05 || Math.abs(iy) > 0.05) {
-    // Convert screen X/Y to isometric XZ
-    const vx = ix + iy;
-    const vz = iy - ix;
-    const dir = new THREE.Vector3(vx, 0, vz).normalize();
-    heroGroup.position.addScaledVector(dir, 6.2 * dt);
-    heroGroup.position.x = THREE.MathUtils.clamp(heroGroup.position.x, -14, 14);
-    heroGroup.position.z = THREE.MathUtils.clamp(heroGroup.position.z, -14, 14);
-    heroGroup.rotation.y = Math.atan2(dir.x, dir.z);
-
-    // Emit dual-color particle trail
-    const tp = trailPoints.geometry.attributes.position.array;
-    tp[trailHead * 3] = heroGroup.position.x + (Math.random() - 0.5) * 0.3;
-    tp[trailHead * 3 + 1] = 0.4 + Math.random() * 0.4;
-    tp[trailHead * 3 + 2] = heroGroup.position.z + (Math.random() - 0.5) * 0.3;
-    trailHead = (trailHead + 1) % trailCount;
-    trailPoints.geometry.attributes.position.needsUpdate = true;
+  // Cooldowns & Timers
+  if (state.invulnTimer > 0) state.invulnTimer -= dt;
+  for (const k of ['dash', 's1', 's2', 's3']) {
+    if (state.cds[k] > 0) state.cds[k] = Math.max(0, state.cds[k] - dt);
   }
 
-  // Boss idle hover
-  if (state.sceneMode === 'dungeon') {
+  // Update 3D VFX
+  for (let i = activeVfx.length - 1; i >= 0; i--) {
+    const p = activeVfx[i];
+    p.life -= dt;
+    p.update(dt, p);
+    if (p.life <= 0) {
+      scene.remove(p.mesh);
+      activeVfx.splice(i, 1);
+    }
+  }
+
+  // Update 3D Projectiles
+  for (let i = activeProjectiles.length - 1; i >= 0; i--) {
+    const pr = activeProjectiles[i];
+    pr.life -= dt;
+    pr.mesh.position.addScaledVector(pr.vel, dt);
+    let hit = false;
+    if (pr.fromPlayer) {
+      if (state.sceneMode === 'dungeon' && pr.mesh.position.distanceTo(bossGroup.position) < 2.0) {
+        dealAreaDamage(pr.mesh.position, 2.2, pr.dmg);
+        spawnShockwave(pr.mesh.position, 0x38bdf8, 2.5);
+        hit = true;
+      }
+    } else if (pr.mesh.position.distanceTo(heroGroup.position) < 1.2) {
+      damageHero(pr.dmg);
+      hit = true;
+    }
+    if (hit || pr.life <= 0) {
+      scene.remove(pr.mesh);
+      activeProjectiles.splice(i, 1);
+    }
+  }
+
+  // Hero Movement (Dash + Isometric WASD + Touch Joystick)
+  if (state.dashTimer > 0) {
+    state.dashTimer -= dt;
+    const forward = new THREE.Vector3(Math.sin(heroGroup.rotation.y), 0, Math.cos(heroGroup.rotation.y));
+    heroGroup.position.addScaledVector(forward, 16.0 * dt);
+    heroGroup.position.x = THREE.MathUtils.clamp(heroGroup.position.x, -14, 14);
+    heroGroup.position.z = THREE.MathUtils.clamp(heroGroup.position.z, -14, 14);
+  } else if (state.started) {
+    let ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + joyVec.x;
+    let iy = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + joyVec.y;
+    if (Math.abs(ix) > 0.05 || Math.abs(iy) > 0.05) {
+      const vx = ix + iy;
+      const vz = iy - ix;
+      const dir = new THREE.Vector3(vx, 0, vz).normalize();
+      heroGroup.position.addScaledVector(dir, 6.4 * dt);
+      heroGroup.position.x = THREE.MathUtils.clamp(heroGroup.position.x, -14, 14);
+      heroGroup.position.z = THREE.MathUtils.clamp(heroGroup.position.z, -14, 14);
+      heroGroup.rotation.y = Math.atan2(dir.x, dir.z);
+
+      const tp = trailPoints.geometry.attributes.position.array;
+      tp[trailHead * 3] = heroGroup.position.x + (Math.random() - 0.5) * 0.3;
+      tp[trailHead * 3 + 1] = 0.4 + Math.random() * 0.4;
+      tp[trailHead * 3 + 2] = heroGroup.position.z + (Math.random() - 0.5) * 0.3;
+      trailHead = (trailHead + 1) % trailCount;
+      trailPoints.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+
+  // Dungeon Enemies & Boss AI
+  if (state.sceneMode === 'dungeon' && state.started && state.hp > 0) {
     golemCore.rotation.y = elapsed * 2.0;
     bossGroup.position.y = Math.sin(elapsed * 2) * 0.12;
+
+    for (const e of dungeonEnemies) {
+      if (e.dead) continue;
+      const toHero = heroGroup.position.clone().sub(e.mesh.position).setY(0);
+      const dist = toHero.length();
+      if (dist > 1.4) {
+        e.mesh.position.addScaledVector(toHero.normalize(), e.speed * dt);
+      } else {
+        e.atkCd -= dt;
+        if (e.atkCd <= 0) {
+          e.atkCd = 1.6;
+          damageHero(8 * state.stage);
+        }
+      }
+    }
+
+    if (state.bossHp > 0) {
+      state.bossAttackCd -= dt;
+      if (state.bossAttackCd <= 0) {
+        state.bossAttackCd = 2.8;
+        const dir = heroGroup.position.clone().sub(bossGroup.position).setY(0).normalize();
+        spawnProjectile(bossGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0)), dir, 14 * state.stage, 0xff4d4d, false);
+        spawnShockwave(bossGroup.position, 0x22d3ee, 3.5);
+      }
+    }
   }
 
   // Smooth Camera Follow + Screen Shake
